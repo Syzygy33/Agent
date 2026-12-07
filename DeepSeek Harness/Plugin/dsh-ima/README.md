@@ -64,17 +64,27 @@
 - DeepSeek Harness（桌面端用 `desktop` profile）
 - Node.js ≥ 18
 
-### 从本仓库安装
+### 从 GitHub 直接安装（推荐）
+
+仓库里附带了打包好的 `ik-dsh-ima-fixed-1.0.0.tgz`，用 raw 链接一步安装：
 
 ```bash
-dsh plugin --profile desktop add git+https://github.com/Syzygy33/Agent.git#subdirectory=DeepSeek Harness/Plugin/dsh-ima
+dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agent/main/DeepSeek%20Harness/Plugin/dsh-ima/ik-dsh-ima-fixed-1.0.0.tgz
 ```
 
-或在 DSH 插件管理器里添加本地打包的 tarball：
+`dsh` 不在 PATH 时（Windows），用完整路径：
+
+```bat
+"D:\Software\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agent/main/DeepSeek%20Harness/Plugin/dsh-ima/ik-dsh-ima-fixed-1.0.0.tgz
+```
+
+也可先把 tgz 下载到本地再装：
 
 ```bash
 dsh plugin --profile desktop add /path/to/ik-dsh-ima-fixed-1.0.0.tgz
 ```
+
+> 注：不要尝试 `#subdirectory=...` 指向本仓库子目录——仓库根没有 package.json，pnpm 无法那样解析。用上面的 tgz 链接即可。
 
 > `dsh` 不在 PATH 时，用完整路径：`D:\Software\DeepSeek Harness\resources\runtime\cli\bin\dsh.cmd`（Windows）。
 
