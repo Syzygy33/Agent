@@ -1,0 +1,57 @@
+{
+  "name": "ik-dsh-ima-fixed",
+  "version": "1.0.0",
+  "description": "腾讯ima知识库接入 DeepSeek Harness（修复版）：侧边栏浏览、跨库搜正文、上传文件；修复侧边栏缺失、绑定报错、订阅库隐藏、点击卡顿等问题",
+  "main": "lib/index.js",
+  "icon": "assets/logo-256.png",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ikevss/dsh-ima.git",
+    "directory": "."
+  },
+  "homepage": "https://github.com/ikevss/dsh-ima",
+  "bugs": {
+    "url": "https://github.com/ikevss/dsh-ima/issues"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "ima",
+    "tencent",
+    "knowledge-base",
+    "plugin"
+  ],
+  "author": "ikevss",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "inject": [
+        "@deepseek-ai/dsh-client-locale"
+      ],
+      "platform": "web"
+    }
+  },
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "assets",
+    "cordis.patch.yml",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ]
+}
