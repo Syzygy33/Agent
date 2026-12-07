@@ -1,26 +1,10 @@
-# dsh-ima（修复版 fork）
+# dsh-ima（修复版）
 
-> 本仓库是 [ikevss/dsh-ima](https://github.com/ikevss/dsh-ima) 的个人修复版，供本人及社区使用。**原作版权归原作者 ikevss 所有**，本项目在其 MIT 许可框架下修改发布。
+基于 [ikevss/dsh-ima](https://github.com/ikevss/dsh-ima) 修复，感谢原作者开源。
 
-## 致谢原作者
-
-本项目基于 **ikevss** 的优秀作品 [dsh-ima](https://github.com/ikevss/dsh-ima)（npm: `ik-dsh-ima`）修改而来。正是原作者把腾讯 ima 知识库完整接入了 DeepSeek Harness——侧边栏浏览、跨库正文搜索、文件上传写入、agent 工具与上下文注入，功能设计完整而实用。**衷心感谢 ikevss 的开源贡献。** 原项目的 LICENSE（MIT）随本仓库一并保留。
-
-## 本修复版相对上游 1.12.0 的改动
-
-由社区用户在使用中定位并修复，均为本地运行问题，未改变原作者的设计意图：
-
-1. **侧边栏不显示**（上游 [issue #11](https://github.com/ikevss/dsh-ima/issues/11)）：`lib/client.js` 缺分号触发 ASI 陷阱，`var __VIEWER_CSS__ = ""` 后被当作函数调用；补回分号。
-2. **`not found` / 绑定报错**：DSH 新版 `connection` 服务改用了 `requestRejection` 接口，原插件只认旧的 `isAuthenticated`，导致 `/api/ima/*` 路由整段不注册；改为新旧 API 双兼容。
-3. **错误文案误导**：网络/TLS/404 等故障统一显示为"凭证没复制全"；现在透传宿主真实错误，并把 JSON 解析失败翻成人话。
-4. **代理支持**（上游 [issue #8](https://github.com/ikevss/dsh-ima/issues/8)）：新增 CONNECT 隧道 `proxiedFetch`，读取 `HTTPS_PROXY` 等环境变量，解决国内网络下 ima.qq.com 命中坏节点的问题。
-5. **订阅知识库隐藏**：库列表、按名搜库、全局正文搜索、单库访问四处统一过滤订阅库（ima 策略不开放读取）。
-6. **点击卡顿优化**：目录列表/正文预览缓存、排序结果 `useMemo`、去掉逐项动画延迟；同时修复由此引入的 React hook 数量不一致（#310）回归。
-7. **构建标识**：包名改为 `ik-dsh-ima-fixed`，loader id / patch name 同步更新，可与原版区分安装。
+本版修复：侧边栏缺失、绑定 `not found`、代理支持、订阅库隐藏、点击卡顿等问题；包名 `ik-dsh-ima-fixed`。
 
 ---
-
-以下为原作者 README 原文：
 
 # dsh-ima
 
