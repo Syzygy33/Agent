@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "structureai"
+version = "0.1.0"
+description = "StructureAI - building structure intelligent analysis framework"
+requires-python = ">=3.12"
+dependencies = [
+  "pydantic>=2.0",
+  "openseespy>=3.8",
+  "numpy",
+  "scipy",
+  "pandas",
+  "matplotlib",
+  "PyYAML",
+  "python-docx",
+  "ReportLab",
+  "mcp>=2.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-q"
