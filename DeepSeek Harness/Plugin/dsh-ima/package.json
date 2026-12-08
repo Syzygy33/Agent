@@ -1,6 +1,6 @@
 {
   "name": "ik-dsh-ima-fixed",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "腾讯ima知识库接入 DeepSeek Harness（修复版）：侧边栏浏览、跨库搜正文、上传文件；修复侧边栏缺失、绑定报错、订阅库隐藏、点击卡顿等问题",
   "main": "lib/index.js",
   "icon": "assets/logo-256.png",

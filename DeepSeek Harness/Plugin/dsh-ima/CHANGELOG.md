@@ -1,3 +1,7 @@
+## 1.0.1
+
+- 上下文注入改为按需：只有用户明确提到「文库 / ima / 搜索 / 找资料」等意图时才注入知识库清单，普通对话不再默认注入。
+
 # 更新日志
 
 本文件记录每个版本的变化。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。

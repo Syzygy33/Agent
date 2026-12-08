@@ -437,6 +437,30 @@ module.exports = {
     let lastInjectedAt = 0
     let kbCount = 0
 
+    // 用户要求：只有明确提到「文库 / ima 搜索」时才注入 ima 上下文，
+    // 平时闲聊不要默认把知识库清单塞进模型上下文。
+    const IMA_INTENT_RE = /(ima|知识库|文库|资料库|我的资料|资料里|文档库|笔记库|知识管理|搜索|搜一下|搜搜|找一下|找找|查一下|查查|检索|读过|提到过|收藏)/i
+
+    /**
+     * 从 pre-step 的 messages 里取用户本轮输入文本，判断是否命中 ima 搜索意图。
+     * 只认 source.kind === 'user' 的真实用户输入，忽略各类 context 注入消息。
+     */
+    function userAsksAboutIma(payload) {
+      const msgs = (payload && payload.messages) || []
+      let text = ''
+      for (const m of msgs) {
+        if (!m || !m.source || m.source.kind !== 'user') continue
+        const blocks = Array.isArray(m.content) ? m.content : []
+        for (const b of blocks) {
+          if (b && (b.type === 'text' || b.type === 'input_text') && typeof b.text === 'string') {
+            text += b.text + '\n'
+          }
+        }
+      }
+      if (!text.trim()) return false
+      return IMA_INTENT_RE.test(text)
+    }
+
     /**
      * 拼给模型看的说明。库列表带 5 分钟缓存 —— 每轮都调 ima 接口太慢。
      * @returns {Promise<string|null>} 未绑定或无库时返回 null（不注入）
@@ -491,6 +515,8 @@ module.exports = {
         if (payload && payload.signal && payload.signal.aborted) return decision
         // 只在每轮对话的第一步注入，不然每一步都塞一遍太费 token
         if (payload && payload.step !== 1) return decision
+        // 用户要求：没提到文库 / ima 搜索就不注入，避免污染普通对话
+        if (!userAsksAboutIma(payload)) return decision
         const now = Date.now()
         if (lastInjectedAt && now - lastInjectedAt < CONTEXT_REFRESH_MS) return decision
 
