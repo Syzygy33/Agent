@@ -1,0 +1,13 @@
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A document with two opposing arrows, standing for backup and restore">
+  <rect x="8.75" y="5.75" width="18.5" height="24.5" rx="3.2" fill="none" stroke="#3d8fd0" stroke-width="1.9"/>
+
+  <g stroke="#3d8fd0" stroke-width="1.9" stroke-linecap="round" fill="none">
+    <path d="M14.3 24.1 V 13.9"/>
+    <path d="M21.7 11.9 V 22.1"/>
+  </g>
+
+  <g fill="#3d8fd0">
+    <path d="M14.3 9.6 L17.2 14.5 H11.4 Z"/>
+    <path d="M21.7 26.4 L18.8 21.5 H24.6 Z"/>
+  </g>
+</svg>

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Gist sync",
+    "description": "Backs up this profile's plugin inventory and per-row configuration to a private GitHub Gist and restores it on another machine. The backup records installed packages, selected bundles, each plugin row's explicit configuration override, and plugin enablement; the raw cordis.patch.yml is optionally included for manual comparison. Restore compares the remote backup with the local profile first, then writes configuration through the Host config editor, syncs enablement through the plugin manager, and can install missing packages. Credentials are never uploaded: the GitHub token lives in the DSH credential store and API keys stay in that store on each machine. Find it in Settings, under the Gist sync section.",
+    "detail": "docs/DETAIL.md"
+  }
+}

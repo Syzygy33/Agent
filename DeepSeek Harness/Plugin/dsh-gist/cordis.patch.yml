@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-gist-sync
+      name: dsh-gist-sync
+      config: {}

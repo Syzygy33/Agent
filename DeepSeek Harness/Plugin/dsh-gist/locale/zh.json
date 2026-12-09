@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Gist 同步",
+    "description": "把当前 profile 的插件清单和每个插件的配置备份到私有 GitHub Gist，并在另一台机器上还原。备份内容包括：已安装的依赖包、已启用的 bundle、每个插件行的显式配置覆盖、插件的启用状态；可选附带 cordis.patch.yml 原文供人工比对。还原会先比对远端备份与本机差异，再通过 Host 的配置编辑器写回配置、通过插件管理器同步启用状态，并可安装本机缺少的包。凭据不会上传：GitHub token 存在 DSH 凭据存储里，各机器的 API key 也各留本地。位置：设置 → Gist 同步。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

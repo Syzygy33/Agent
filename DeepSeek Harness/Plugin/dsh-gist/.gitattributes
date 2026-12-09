@@ -1,0 +1,6 @@
+# These files are parsed as text by the plugin and its tests; keep them LF everywhere so a
+# Windows checkout cannot change their bytes.
+* text=auto eol=lf
+*.tgz binary
+*.png binary
+*.webp binary
