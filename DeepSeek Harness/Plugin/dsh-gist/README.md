@@ -5,7 +5,7 @@
 ## 安装
 
 ```bash
-dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agent/main/DeepSeek%20Harness/Plugin/dsh-gist/releases/dsh-gist-sync-1.0.0.tgz
+dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agent/main/DeepSeek%20Harness/Plugin/dsh-gist/releases/dsh-gist-sync-1.0.1.tgz
 ```
 
 装完需要重启 DSH（宿主半改动）。之后刷新页面，在 **设置 → Gist 同步** 找到它。

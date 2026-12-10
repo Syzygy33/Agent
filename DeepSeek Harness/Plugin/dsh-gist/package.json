@@ -1,6 +1,6 @@
 {
   "name": "dsh-gist-sync",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Sync this DSH profile's plugin inventory and per-row configuration to a GitHub Gist, and restore them on another machine.",
   "keywords": [
@@ -36,7 +36,9 @@
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-settings"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
     }
   },
   "engines": {

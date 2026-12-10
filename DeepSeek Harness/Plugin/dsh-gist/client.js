@@ -286,7 +286,11 @@ window.__ModuleLoader__.load({
 .gsync-input[data-saved="true"] { font-variant-ligatures: none; }
 .gsync-input:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
 .gsync-btn { padding: 6px 12px; font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); border: 1px solid var(--dsw-alias-border-l2); border-radius: 6px; cursor: pointer; }
-.gsync-btn:hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); }
+/* The hover tint must never replace a filled button's own background: several themes map
+   bg-layer-2 to plain white in light mode, which paints white text on white and makes the
+   control look empty. Only unfilled variants take the hover tint. */
+.gsync-btn:not(.primary):hover:not(:disabled) { background: var(--dsw-alias-bg-layer-2); }
+.gsync-btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
 /* Only the control that is actually working dims. Dimming every button on the page made
    the whole form flash on each click, and nothing here needs a page-wide disabled state:
    the run helper already refuses a second action while one is in flight. */
@@ -294,6 +298,10 @@ window.__ModuleLoader__.load({
 .gsync-btn:disabled { cursor: default; }
 .gsync-btn:disabled:not([aria-busy="true"]) { opacity: 1; }
 .gsync-btn.primary { color: #fff; background: var(--dsw-alias-brand-primary); border-color: transparent; }
+/* A brand colour is not guaranteed to be dark enough for white text: several themes
+   publish a light orange, where #fff sits at the 3:1 edge. A thin dark outline keeps
+   the label legible on a light fill without changing the fill itself. */
+.gsync-btn.primary { text-shadow: 0 1px 1px rgba(0, 0, 0, .28); }
 .gsync-btn.danger { color: var(--dsw-alias-state-error-primary); }
 .gsync-check { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; color: var(--dsw-alias-label-primary); cursor: pointer; }
 .gsync-check > input { margin: 3px 0 0; }

@@ -121,6 +121,10 @@ check('the notice slot reserves its height', /\.gsync-notice-slot \{ min-height:
 // A button's width must not follow its label, or pressing it reflows the row around it.
 check('button labels are stacked in one cell', /\.gsync-btn-labels \{ display: inline-grid; \}/.test(code))
 check('inactive labels keep their box', /span\[data-hidden="true"\] \{ visibility: hidden; \}/.test(code))
+// A filled button must keep its own fill on hover: themes that map bg-layer-2 to white
+// would otherwise paint white text on white and the control would look empty.
+check('the hover tint skips filled buttons', /\.gsync-btn:not\(\.primary\):hover/.test(code))
+check('filled buttons do not take the surface tint on hover', !/\.gsync-btn:hover:not\(:disabled\) \{ background: var\(--dsw-alias-bg-layer-2\); \}/.test(code))
 
 for (const key of ['section.saved', 'section.cleared', 'upload.ok', 'preview.ready', 'restore.read', 'restore.done']) {
   const zhHit = new RegExp(`'${key.replace(/\./g, '\\.')}':`).test(code)
