@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WebDAV 同步",
+    "description": "把当前 profile 里装了哪些插件、每个插件的配置和插件自己的设定文件备份到你自己的 WebDAV 目录，换机器时一键还原。备份内容包括：已安装的依赖包与版本、已选 bundle、cordis.patch.yml 里的每一行配置（含本机未安装插件的配置行、MCP 等插入行、禁用开关）、插件的启用状态，以及不在 patch 里的插件设定文件（Claude Style 外观覆盖与品牌素材、技能管理设定与已安装技能、会话导入忽略规则）；可选附带 cordis.patch.yml 原文。还原先比对远端备份与本机差异，再通过 Host 配置编辑器写回活插件配置、把编辑器够不到的行合并进 patch、按 entryId 同步启用状态、恢复设定文件，并可安装本机缺少的包。凭据不会上传：WebDAV 密码存在 DSH 凭据存储里，各插件的 API key、OAuth 令牌也各留本地。支持坚果云、Nextcloud、群晖、Alist 等标准 WebDAV 服务，远端目录需已存在。位置：设置 → WebDAV 同步。"
+  }
+}

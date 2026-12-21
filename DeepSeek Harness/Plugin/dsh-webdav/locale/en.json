@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "WebDAV sync",
+    "description": "Backs up which plugins this profile has installed, how each one is configured, and the plugins' own settings files to your own WebDAV folder, and restores everything on another machine in one step. The backup records installed packages and versions, selected bundles, every row of cordis.patch.yml (including rows for plugins not installed here, insert rows such as MCP clients, and disabled toggles), plugin enablement, and plugin-owned settings files kept outside the patch (Claude Style appearance overlays and branding assets, skills-manager state and installed skills, chat-import ignore rules); the raw cordis.patch.yml is optionally included. Restore compares the remote backup with the local profile first, then writes live plugin configuration through the Host config editor, merges rows the editor cannot address into the patch, syncs enablement by entryId, restores the settings files, and can install missing packages. Credentials are never uploaded: the WebDAV password lives in the DSH credential store and API keys and OAuth tokens stay on each machine. Works with any standard WebDAV server such as Jianguoyun, Nextcloud, Synology or Alist; the remote folder must already exist. Find it in Settings, under WebDAV sync."
+  }
+}
