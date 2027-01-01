@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "模型彩色图标",
-    "description": "在 Claude 风格模型选择器中显示彩色品牌图标。安装后无需设置：浅色和深色主题下都显示 DeepSeek 蓝、Kimi 蓝点、MiniMax 粉橙渐变、Qwen 紫渐变等官方品牌色，OpenAI、GLM 等单色标志保持原样。只注入样式，不修改 dsh-claude-style 插件文件。"
+    "description": "在 Claude 风格模型选择器中显示彩色品牌图标，并支持按住某个模型拖动排序。彩色图标无需设置；长按模型行约 220ms 后上下拖动即可调整顺序，松手保存，轻点仍是选择模型。自定义顺序只存在本机 localStorage，不修改 dsh-claude-style 插件文件。"
   }
 }

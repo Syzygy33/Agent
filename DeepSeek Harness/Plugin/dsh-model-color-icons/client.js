@@ -1,17 +1,536 @@
-/* Shows full-colour vendor mark layers in the Claude-style model picker on
- * both themes. The skin's stock stylesheet hides a separate colour layer on
- * dark canvases and shows the mono layer instead; these overrides restore the
- * colour layer and hide the separate mono layer. Marks drawn as one combined
- * layer keep their own artwork. The `!important` declarations outrank the
- * skin rules regardless of stylesheet order or later skin reloads. */
+/* Full-colour vendor marks and hold-to-sort rows for the dsh-claude-style model picker.
+ * Does not modify dsh-claude-style files. Both features are registered with ctx.effect
+ * and tear down cleanly when the bundle is disabled or removed. */
 window.__ModuleLoader__.load({
   id: 'dsh-model-color-icons',
   factory() {
     const STYLE_ID = 'dsh-model-color-icons-style'
+    const ORDER_STORAGE_KEY = 'dsh-model-color-icons:model-order:v1'
+    const ROW_SELECTOR = '.dsh-claude-model-option'
+    const HOLD_MS = 220
+    const CANCEL_MOVE_PX = 10
+    const OFFICIAL_GROUP_ID = 'deepseek-official'
+    const ACCOUNT_GROUP_ID = 'deepseek-account'
+
     const CSS = [
+      // Colour layers (stock 0.25.0 hides these on dark canvases).
       'body[data-dsh-claude-style] .dsh-claude-model-combine .dsh-combine-mark-color:not(.dsh-combine-mark-mono){display:block!important}',
       'body[data-dsh-claude-style] .dsh-claude-model-combine .dsh-combine-mark-mono:not(.dsh-combine-mark-color){display:none!important}',
+      // Hold-to-sort affordances.
+      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-dragging{cursor:grabbing;position:relative;z-index:2;outline:1.5px solid var(--dsw-alias-brand-primary,#d97757);outline-offset:-1.5px;background:var(--dsh-claude-hover-bg,rgba(128,128,128,.16))!important;box-shadow:0 4px 14px rgba(0,0,0,.2)}',
+      'body.dsh-mci-sort-active,body.dsh-mci-sort-active *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}',
     ].join('\n')
+
+    function isOption(el) {
+      return el instanceof Element && el.matches(ROW_SELECTOR)
+    }
+
+    function readSavedOrder() {
+      try {
+        const raw = localStorage.getItem(ORDER_STORAGE_KEY)
+        if (!raw) return []
+        const parsed = JSON.parse(raw)
+        if (!Array.isArray(parsed)) return []
+        return parsed.filter(item => typeof item === 'string' && item.length > 0 && item.length < 400)
+      } catch {
+        return []
+      }
+    }
+
+    function writeSavedOrder(order) {
+      try {
+        localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(order))
+      } catch {
+        // Storage may be disabled; ordering still applies for this page lifetime.
+      }
+    }
+
+    function modelKey(providerId, modelId) {
+      return String(providerId) + '\n' + String(modelId)
+    }
+
+    // Splits direct children into contiguous runs of model option rows so rows never
+    // jump across provider headers, dividers, or the "more models" entry cell.
+    function siblingRuns(parent) {
+      const runs = []
+      let current = []
+      for (const child of Array.from(parent.children)) {
+        if (isOption(child)) {
+          current.push(child)
+        } else if (current.length > 0) {
+          runs.push(current)
+          current = []
+        }
+      }
+      if (current.length > 0) runs.push(current)
+      return runs
+    }
+
+    function moveRunOrder(parent, orderedEls, originalRun) {
+      if (originalRun.length < 2) return
+      const present = originalRun.filter(el => el.parentNode === parent)
+      if (present.length < 2) return
+      const last = present[present.length - 1]
+      const marker = document.createComment('dsh-mci-order')
+      parent.insertBefore(marker, last.nextSibling)
+      for (const el of orderedEls) {
+        if (el.parentNode === parent) parent.insertBefore(el, marker)
+      }
+      marker.remove()
+    }
+
+    function installModelSort(ctx) {
+      let disposed = false
+      let savedOrder = readSavedOrder()
+      let lookupSnapshot = null
+      let lookupGroups = []
+      let applyQueued = false
+      let pending = null
+      let drag = null
+      let suppressClickUntil = 0
+      let suppressContextUntil = 0
+
+      function getSnapshot() {
+        try {
+          const dirs = ctx.get('modelDirectories')
+          const uiSession = ctx.get('uiSession')
+          const sessionKey = uiSession && uiSession.current && uiSession.current.value
+            ? uiSession.current.value.key
+            : null
+          let directory = null
+          if (dirs && typeof dirs.directoryFor === 'function' && sessionKey) {
+            directory = dirs.directoryFor(sessionKey)
+          } else if (dirs && dirs.store) {
+            directory = dirs
+          }
+          const snap = directory && directory.store && typeof directory.store.getSnapshot === 'function'
+            ? directory.store.getSnapshot()
+            : null
+          return snap && Array.isArray(snap.groups) ? snap : null
+        } catch {
+          return null
+        }
+      }
+
+      function getLookup() {
+        const snap = getSnapshot()
+        if (snap === lookupSnapshot && snap !== null) return lookupGroups
+        lookupSnapshot = snap
+        lookupGroups = []
+        if (!snap) return lookupGroups
+        for (const group of snap.groups) {
+          if (!group || typeof group.id !== 'string' || !Array.isArray(group.models)) continue
+          const headerCandidates = group.id === ACCOUNT_GROUP_ID
+            ? ['DeepSeek 账号', 'DeepSeek Account', group.name || group.id, group.id]
+            : [group.name || group.id, group.id]
+          const models = group.models
+            .filter(m => m && typeof m.id === 'string')
+            .map(m => ({ id: m.id, label: String(m.name || m.id) }))
+          lookupGroups.push({ id: group.id, headerCandidates, models })
+        }
+        return lookupGroups
+      }
+
+      function matchGroupByHeader(groups, headerText) {
+        for (const group of groups) {
+          if (group.headerCandidates.some(c => c && String(c).trim() === headerText)) return group
+        }
+        return null
+      }
+
+      function pickModelFromGroup(group, label, used) {
+        if (!group) return null
+        for (const m of group.models) {
+          if (m.label === label && !used.has(modelKey(group.id, m.id))) return m
+        }
+        for (const m of group.models) {
+          if (m.id === label && !used.has(modelKey(group.id, m.id))) return m
+        }
+        return null
+      }
+
+      function resolveRowsInRoot(root) {
+        const groups = getLookup()
+        const keys = new Map()
+        if (!groups.length) return keys
+        const rows = Array.from(root.querySelectorAll(ROW_SELECTOR))
+        // Per group container scope so repeated model names across providers stay distinct.
+        const byParent = new Map()
+        for (const row of rows) {
+          const parent = row.parentElement
+          if (!parent) continue
+          if (!byParent.has(parent)) byParent.set(parent, [])
+          byParent.get(parent).push(row)
+        }
+        for (const containerRows of byParent.values()) {
+          const used = new Set()
+          for (const row of containerRows) {
+            const label = String(
+              row.getAttribute('aria-label')
+              || (row.querySelector('.dsh-claude-model-name') || {}).textContent
+              || '',
+            ).trim()
+            const section = row.closest('.dsh-claude-model-group-section')
+            let key = null
+            if (section && section.contains(row)) {
+              const rule = section.querySelector(':scope > .dsh-claude-model-rule')
+              const nameEl = rule ? rule.querySelector('.dsh-claude-model-rule-name') : null
+              const headerText = nameEl ? nameEl.textContent.trim() : ''
+              let group = headerText ? matchGroupByHeader(groups, headerText) : null
+              if (!group && !headerText) group = groups.find(g => g.id === OFFICIAL_GROUP_ID) || null
+              const picked = pickModelFromGroup(group, label, used)
+              if (picked && group) key = modelKey(group.id, picked.id)
+            }
+            if (!key) {
+              const official = groups.find(g => g.id === OFFICIAL_GROUP_ID)
+              const fromOfficial = pickModelFromGroup(official, label, used)
+              if (fromOfficial && official) {
+                key = modelKey(official.id, fromOfficial.id)
+              } else {
+                for (const group of groups) {
+                  const picked = pickModelFromGroup(group, label, used)
+                  if (picked) {
+                    key = modelKey(group.id, picked.id)
+                    break
+                  }
+                }
+              }
+            }
+            if (key) {
+              used.add(key)
+              keys.set(row, key)
+            }
+          }
+        }
+        return keys
+      }
+
+      function applyOrderToRoot(root) {
+        const keys = resolveRowsInRoot(root)
+        if (keys.size < 2) return
+        const rank = new Map()
+        savedOrder.forEach((key, index) => { if (!rank.has(key)) rank.set(key, index) })
+        const parents = new Set()
+        for (const row of root.querySelectorAll(ROW_SELECTOR)) {
+          if (row.parentElement) parents.add(row.parentElement)
+        }
+        for (const parent of parents) {
+          for (const run of siblingRuns(parent)) {
+            if (run.length < 2) continue
+            let rankedCount = 0
+            for (const el of run) if (rank.has(keys.get(el))) rankedCount += 1
+            if (rankedCount < 2) continue
+            const sorted = run.slice().sort((a, b) => {
+              const ra = rank.has(keys.get(a)) ? rank.get(keys.get(a)) : Number.MAX_SAFE_INTEGER
+              const rb = rank.has(keys.get(b)) ? rank.get(keys.get(b)) : Number.MAX_SAFE_INTEGER
+              if (ra !== rb) return ra - rb
+              return run.indexOf(a) - run.indexOf(b)
+            })
+            if (sorted.some((el, i) => el !== run[i])) {
+              moveRunOrder(parent, sorted, run)
+            }
+          }
+        }
+      }
+
+      function findPopoverRoots() {
+        const nodes = document.querySelectorAll('.dsh-claude-model-popover, .dsh-claude-model-sub-body')
+        const roots = []
+        for (const node of Array.from(nodes)) {
+          // Skip a root nested inside another matched popover root; its rows are already covered.
+          if (node.parentElement && node.parentElement.closest('.dsh-claude-model-popover')) continue
+          roots.push(node)
+        }
+        return roots
+      }
+
+      function applyAll() {
+        if (disposed || drag || !savedOrder.length) return
+        const roots = findPopoverRoots()
+        if (!roots.length) return
+        if (observer) observer.disconnect()
+        try {
+          for (const root of roots) applyOrderToRoot(root)
+        } finally {
+          observeBody()
+        }
+      }
+
+      function scheduleApply() {
+        if (disposed || applyQueued || drag) return
+        applyQueued = true
+        queueMicrotask(() => {
+          applyQueued = false
+          if (disposed || drag) return
+          if (document.querySelector(ROW_SELECTOR)) applyAll()
+        })
+      }
+
+      const observer = typeof MutationObserver === 'function' ? new MutationObserver(scheduleApply) : null
+      function observeBody() {
+        if (observer && document.body) {
+          observer.observe(document.body, { childList: true, subtree: true })
+        }
+      }
+      observeBody()
+
+      function cancelPending() {
+        if (!pending) return
+        clearTimeout(pending.timer)
+        pending = null
+      }
+
+      function findScrollParent(el) {
+        let cur = el.parentElement
+        while (cur) {
+          if (cur.scrollHeight > cur.clientHeight + 4) {
+            const style = getComputedStyle(cur)
+            if (/(auto|scroll|overlay)/.test(style.overflowY)) return cur
+          }
+          cur = cur.parentElement
+        }
+        return null
+      }
+
+      function beginDrag() {
+        if (!pending || disposed) return
+        const { row, pointerId } = pending
+        const lastX = pending.lastX
+        const lastY = pending.lastY
+        clearTimeout(pending.timer)
+        pending = null
+        if (!row.isConnected || !row.parentElement) return
+        const parent = row.parentElement
+        const run = siblingRuns(parent).find(r => r.includes(row))
+        if (!run || run.length < 2) return
+        drag = {
+          pointerId,
+          row,
+          parent,
+          initialRun: run.slice(),
+          lastX,
+          lastY,
+          moved: false,
+          scrollEl: findScrollParent(row),
+          scrollTimer: null,
+        }
+        row.classList.add('dsh-mci-sort-dragging')
+        document.body.classList.add('dsh-mci-sort-active')
+        try { row.setPointerCapture(pointerId) } catch {}
+        drag.scrollTimer = window.setInterval(() => {
+          if (!drag) return
+          const { scrollEl } = drag
+          if (!scrollEl || !scrollEl.isConnected) return
+          const rect = scrollEl.getBoundingClientRect()
+          const edge = 42
+          let delta = 0
+          if (drag.lastY < rect.top + edge) delta = -8
+          else if (drag.lastY > rect.bottom - edge) delta = 8
+          if (delta !== 0) {
+            scrollEl.scrollTop += delta
+            updateDragPosition()
+          }
+        }, 16)
+        updateDragPosition()
+      }
+
+      function findRunContaining(parent, row) {
+        return siblingRuns(parent).find(r => r.includes(row)) || null
+      }
+
+      function updateDragPosition() {
+        if (!drag) return
+        const { row, parent } = drag
+        if (!row.isConnected || row.parentElement !== parent) {
+          endDrag(false)
+          return
+        }
+        const run = findRunContaining(parent, row)
+        if (!run || run.length < 2) return
+
+        let target = null
+        const hit = document.elementFromPoint(drag.lastX, drag.lastY)
+        const hitRow = hit && typeof hit.closest === 'function' ? hit.closest(ROW_SELECTOR) : null
+        if (hitRow && run.includes(hitRow)) {
+          target = hitRow
+        } else {
+          // Clamp to nearest row centre inside this run when pointer is over gaps/headers.
+          let bestDist = Infinity
+          for (const el of run) {
+            const r = el.getBoundingClientRect()
+            const centre = r.top + r.height / 2
+            const d = Math.abs(drag.lastY - centre)
+            if (d < bestDist) {
+              bestDist = d
+              target = el
+            }
+          }
+        }
+        if (!target) return
+        const rect = target.getBoundingClientRect()
+        const before = drag.lastY < rect.top + rect.height / 2
+        const next = run.filter(el => el !== row)
+        let idx = next.indexOf(target)
+        if (idx < 0) return
+        if (!before) idx += 1
+        next.splice(idx, 0, row)
+        if (next.some((el, i) => el !== run[i])) {
+          moveRunOrder(parent, next, run)
+          drag.moved = true
+        }
+      }
+
+      function persistVisibleOrder(keys) {
+        const list = keys.filter(k => typeof k === 'string' && k.length > 0)
+        if (!list.length) return
+        const own = new Set(list)
+        savedOrder = savedOrder.filter(k => !own.has(k)).concat(list)
+        writeSavedOrder(savedOrder)
+      }
+
+      function endDrag(commit) {
+        if (!drag) return
+        const current = drag
+        clearInterval(current.scrollTimer)
+        const { row, parent, initialRun } = current
+        if (commit && row.isConnected && row.parentElement === parent) {
+          const run = findRunContaining(parent, row) || []
+          const keysByEl = resolveRowsInRoot(parent.closest('.dsh-claude-model-popover, .dsh-claude-model-sub-body') || document)
+          persistVisibleOrder(run.map(el => keysByEl.get(el)).filter(Boolean))
+        } else if (row.isConnected && row.parentElement === parent) {
+          // Cancel: restore the original relative order of rows that were in the run.
+          const currentRun = findRunContaining(parent, row) || []
+          const initialSet = new Set(initialRun)
+          const restored = currentRun.slice()
+          const slots = []
+          currentRun.forEach((el, i) => { if (initialSet.has(el)) slots.push(i) })
+          slots.forEach((slot, i) => { restored[slot] = initialRun[i] })
+          if (restored.some((el, i) => el !== currentRun[i])) moveRunOrder(parent, restored, currentRun)
+        }
+        row.classList.remove('dsh-mci-sort-dragging')
+        document.body.classList.remove('dsh-mci-sort-active')
+        try {
+          if (row.hasPointerCapture && row.hasPointerCapture(current.pointerId)) row.releasePointerCapture(current.pointerId)
+        } catch {}
+        drag = null
+        suppressClickUntil = performance.now() + 180
+        suppressContextUntil = performance.now() + 600
+        scheduleApply()
+      }
+
+      function onPointerDown(ev) {
+        if (disposed || ev.button !== 0 || pending || drag) return
+        if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.shiftKey) return
+        const target = ev.target instanceof Element ? ev.target : null
+        if (!target) return
+        const row = target.closest(ROW_SELECTOR)
+        if (!row || !row.closest('.dsh-claude-model-popover, .dsh-claude-model-sub-body, .dsh-claude-popover-body')) return
+        const innerInteractive = target.closest('button, a, input, select, textarea, [role="button"]')
+        if (innerInteractive && innerInteractive !== row) return
+        const item = {
+          pointerId: ev.pointerId,
+          row,
+          startX: ev.clientX,
+          startY: ev.clientY,
+          lastX: ev.clientX,
+          lastY: ev.clientY,
+          timer: 0,
+        }
+        item.timer = window.setTimeout(beginDrag, HOLD_MS)
+        pending = item
+      }
+
+      function onPointerMove(ev) {
+        if (pending && ev.pointerId === pending.pointerId && !drag) {
+          pending.lastX = ev.clientX
+          pending.lastY = ev.clientY
+          if (Math.hypot(ev.clientX - pending.startX, ev.clientY - pending.startY) > CANCEL_MOVE_PX) {
+            cancelPending()
+          }
+          return
+        }
+        if (!drag || ev.pointerId !== drag.pointerId) return
+        drag.lastX = ev.clientX
+        drag.lastY = ev.clientY
+        if (ev.cancelable) ev.preventDefault()
+        ev.stopImmediatePropagation()
+        updateDragPosition()
+      }
+
+      function onPointerUp(ev) {
+        if (pending && ev.pointerId === pending.pointerId && !drag) {
+          cancelPending()
+          return
+        }
+        if (!drag || ev.pointerId !== drag.pointerId) return
+        if (ev.cancelable) ev.preventDefault()
+        ev.stopImmediatePropagation()
+        endDrag(ev.type === 'pointerup')
+      }
+
+      function onWindowHoverEvent(ev) {
+        if (drag) ev.stopImmediatePropagation()
+      }
+
+      function onClickCapture(ev) {
+        if (suppressClickUntil && performance.now() < suppressClickUntil) {
+          suppressClickUntil = 0
+          ev.preventDefault()
+          ev.stopImmediatePropagation()
+        }
+      }
+
+      function onContextMenu(ev) {
+        if (drag || (suppressContextUntil && performance.now() < suppressContextUntil)) {
+          const target = ev.target instanceof Element ? ev.target : null
+          if (drag || (target && target.closest(ROW_SELECTOR))) {
+            ev.preventDefault()
+            ev.stopImmediatePropagation()
+          }
+        }
+      }
+
+      function onKeyDown(ev) {
+        if (ev.key !== 'Escape') return
+        if (drag) {
+          ev.preventDefault()
+          ev.stopImmediatePropagation()
+          endDrag(false)
+        } else if (pending) {
+          cancelPending()
+        }
+      }
+
+      document.addEventListener('pointerdown', onPointerDown, true)
+      window.addEventListener('pointermove', onPointerMove, { capture: true, passive: false })
+      window.addEventListener('pointerup', onPointerUp, { capture: true, passive: false })
+      window.addEventListener('pointercancel', onPointerUp, { capture: true, passive: false })
+      window.addEventListener('pointerover', onWindowHoverEvent, true)
+      window.addEventListener('pointerout', onWindowHoverEvent, true)
+      window.addEventListener('click', onClickCapture, true)
+      window.addEventListener('contextmenu', onContextMenu, true)
+      window.addEventListener('keydown', onKeyDown, true)
+
+      scheduleApply()
+
+      return () => {
+        disposed = true
+        cancelPending()
+        if (drag) endDrag(false)
+        if (observer) observer.disconnect()
+        document.removeEventListener('pointerdown', onPointerDown, true)
+        window.removeEventListener('pointermove', onPointerMove, { capture: true })
+        window.removeEventListener('pointerup', onPointerUp, { capture: true })
+        window.removeEventListener('pointercancel', onPointerUp, { capture: true })
+        window.removeEventListener('pointerover', onWindowHoverEvent, true)
+        window.removeEventListener('pointerout', onWindowHoverEvent, true)
+        window.removeEventListener('click', onClickCapture, true)
+        window.removeEventListener('contextmenu', onContextMenu, true)
+        window.removeEventListener('keydown', onKeyDown, true)
+        document.querySelectorAll('.dsh-mci-sort-dragging').forEach(el => el.classList.remove('dsh-mci-sort-dragging'))
+        document.body?.classList.remove('dsh-mci-sort-active')
+      }
+    }
 
     return {
       apply(ctx) {
@@ -23,7 +542,9 @@ window.__ModuleLoader__.load({
           style.textContent = CSS
           document.head.appendChild(style)
           return () => { style.remove() }
-        }, 'dsh-model-color-icons: colour mark stylesheet')
+        }, 'dsh-model-color-icons: colour marks and sort stylesheet')
+
+        ctx.effect(() => installModelSort(ctx), 'dsh-model-color-icons: model picker hold-to-sort')
       },
     }
   },
