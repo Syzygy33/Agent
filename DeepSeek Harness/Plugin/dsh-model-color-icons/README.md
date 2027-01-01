@@ -20,10 +20,10 @@
 线上安装（推荐）：
 
 ```bash
-dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agent/main/DeepSeek%20Harness/Plugin/dsh-model-color-icons/releases/dsh-model-color-icons-1.0.0.tgz
+dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agent/main/DeepSeek%20Harness/Plugin/dsh-model-color-icons/releases/dsh-model-color-icons-1.0.1.tgz
 ```
 
-或在 DSH 桌面端：打开 **插件** 页面，点 **添加插件**，填入上面的 tgz 地址；也可以选择本地 `releases/dsh-model-color-icons-1.0.0.tgz` 安装包。安装后在插件列表中确认出现「模型彩色图标」并处于开启状态。
+或在 DSH 桌面端：打开 **插件** 页面，点 **添加插件**，填入上面的 tgz 地址；也可以选择本地 `releases/dsh-model-color-icons-1.0.1.tgz` 安装包。安装后在插件列表中确认出现「模型彩色图标」并处于开启状态。
 
 插件没有第三方依赖，不需要构建或 `pnpm install`；只注入前端样式，安装后立即生效。
 
@@ -32,7 +32,7 @@ dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agen
 - 需要配合 Claude 风格皮肤的模型选择器使用（`dsh-claude-style` 设置中 `modelPicker` 默认为开启）。若关闭 `modelPicker` 或换用其他主题，本插件不会改变原生下拉。
 - 依赖 `dsh-claude-style 0.25.0` 的类名 `.dsh-claude-model-combine`、`.dsh-combine-mark-color`、`.dsh-combine-mark-mono`。如果主题插件未来改名这些结构，样式可能失效，需要更新选择器。
 - 已在 `dsh 0.4.0-rc.2` 的桌面端、浅色主题（规则效果与皮肤原有浅色显示一致）和深色主题（实测截图）下验证；其他 DSH 版本未实测。
-- `engines.dsh` 声明为 `^0.4.0-rc.2`。
+- 不声明 `engines.dsh` 宿主要求，可加载到任意 DSH 版本；仅已在 `dsh 0.4.0-rc.2` 实测。
 - 不联网、不读写任何存储、不申请权限。
 
 ## 关闭与卸载
@@ -44,13 +44,13 @@ dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agen
 
 | 文件 | 作用 |
 |---|---|
-| `package.json` | 插件清单：包名、版本、`engines.dsh`、bundle 补丁、浏览器端声明、导出与文件列表 |
+| `package.json` | 插件清单：包名、版本、bundle 补丁、浏览器端声明、导出与文件列表 |
 | `cordis.patch.yml` | 插入插件行 `dsh-model-color-icons` |
 | `index.js` | Host 半体，无逻辑 |
 | `client.js` | 浏览器半体：通过 `ctx.effect` 注入并在卸载时移除样式表 |
 | `locale/zh.json`、`locale/en.json` | 插件页显示的标题与描述 |
 | `icon.svg` | 插件图标 |
-| `releases/dsh-model-color-icons-1.0.0.tgz` | `npm pack` 生成的安装包，与仓库线上安装地址对应 |
+| `releases/dsh-model-color-icons-1.0.1.tgz` | `npm pack` 生成的安装包，与仓库线上安装地址对应 |
 
 ## 许可与致谢
 
