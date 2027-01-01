@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Colorful model icons",
+    "description": "Shows full-color brand marks in the Claude-style model picker. It works without configuration: DeepSeek blue, Kimi blue dot, MiniMax pink-orange gradient and Qwen purple gradient appear in both light and dark themes, while single-color marks such as OpenAI and GLM stay as drawn. Injects styles only and does not modify the dsh-claude-style plugin files."
+  }
+}

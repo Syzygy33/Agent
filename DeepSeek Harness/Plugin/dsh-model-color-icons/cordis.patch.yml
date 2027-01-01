@@ -1,0 +1,5 @@
+# Insert one plugin row. The browser half is declared by `dsh.client` in
+# package.json and injects the colour-mark stylesheet at runtime.
+- insert:
+    - id: dsh-model-color-icons
+      name: 'dsh-model-color-icons'
