@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const ORDER_STORAGE_KEY = 'dsh-model-color-icons:model-order:v1'
     const ROW_SELECTOR = '.dsh-claude-model-option'
     const HOLD_MS = 220
-    const CANCEL_MOVE_PX = 10
+    const START_MOVE_PX = 5
     const OFFICIAL_GROUP_ID = 'deepseek-official'
     const ACCOUNT_GROUP_ID = 'deepseek-account'
 
@@ -16,8 +16,12 @@ window.__ModuleLoader__.load({
       // Colour layers (stock 0.25.0 hides these on dark canvases).
       'body[data-dsh-claude-style] .dsh-claude-model-combine .dsh-combine-mark-color:not(.dsh-combine-mark-mono){display:block!important}',
       'body[data-dsh-claude-style] .dsh-claude-model-combine .dsh-combine-mark-mono:not(.dsh-combine-mark-color){display:none!important}',
-      // Hold-to-sort affordances.
-      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-dragging{cursor:grabbing;position:relative;z-index:2;outline:1.5px solid var(--dsw-alias-brand-primary,#d97757);outline-offset:-1.5px;background:var(--dsh-claude-hover-bg,rgba(128,128,128,.16))!important;box-shadow:0 4px 14px rgba(0,0,0,.2)}',
+      // Hold-to-sort affordances. The original row becomes an invisible placeholder
+      // that keeps its layout space; a fixed-position clone (ghost) follows the
+      // pointer, and siblings glide to their preview slots with a short transition.
+      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-dragging{opacity:0!important;pointer-events:none!important;outline:none!important;box-shadow:none!important;background:transparent!important}',
+      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-shift{transition:transform 160ms cubic-bezier(.2,.8,.2,1);will-change:transform}',
+      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-ghost{position:fixed!important;margin:0!important;pointer-events:none!important;z-index:2147483000!important;opacity:1!important;cursor:grabbing!important;outline:1.5px solid var(--dsw-alias-brand-primary,#d97757)!important;outline-offset:-1.5px;border-radius:6px!important;box-shadow:0 8px 24px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.18)!important;transition:none!important;will-change:transform;box-sizing:border-box}',
       'body.dsh-mci-sort-active,body.dsh-mci-sort-active *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}',
     ].join('\n')
 
@@ -292,9 +296,42 @@ window.__ModuleLoader__.load({
         return null
       }
 
+      function viewportTopOf(el) {
+        const entry = drag && drag.layout.find(item => item.el === el)
+        if (!entry) return el.getBoundingClientRect().top
+        const scrolled = drag.scrollEl ? drag.scrollEl.scrollTop - drag.scrollTopStart : 0
+        return entry.top - scrolled
+      }
+
+      function updateGhost() {
+        if (!drag || !drag.ghost) return
+        drag.ghost.style.transform = `translate3d(0, ${drag.lastY - drag.startY}px, 0)`
+      }
+
+      function autoScrollTick() {
+        if (!drag) return
+        const { scrollEl } = drag
+        if (scrollEl && scrollEl.isConnected) {
+          const rect = scrollEl.getBoundingClientRect()
+          const edge = 48
+          let speed = 0
+          if (drag.lastY < rect.top + edge) {
+            speed = -Math.min(16, Math.max(2, (rect.top + edge - drag.lastY) / edge * 16))
+          } else if (drag.lastY > rect.bottom - edge) {
+            speed = Math.min(16, Math.max(2, (drag.lastY - (rect.bottom - edge)) / edge * 16))
+          }
+          if (speed !== 0) {
+            const before = scrollEl.scrollTop
+            scrollEl.scrollTop = before + speed
+            if (scrollEl.scrollTop !== before) updateDragPosition()
+          }
+        }
+        drag.scrollRaf = requestAnimationFrame(autoScrollTick)
+      }
+
       function beginDrag() {
         if (!pending || disposed) return
-        const { row, pointerId } = pending
+        const { row, pointerId, startX, startY } = pending
         const lastX = pending.lastX
         const lastY = pending.lastY
         clearTimeout(pending.timer)
@@ -303,37 +340,56 @@ window.__ModuleLoader__.load({
         const parent = row.parentElement
         const run = siblingRuns(parent).find(r => r.includes(row))
         if (!run || run.length < 2) return
+        const rect = row.getBoundingClientRect()
+        const scrollEl = findScrollParent(row)
+        const layout = run.map(el => {
+          const r = el.getBoundingClientRect()
+          return { el, top: r.top, height: r.height }
+        })
+        const ghost = row.cloneNode(true)
+        ghost.classList.remove('dsh-mci-sort-dragging', 'dsh-mci-sort-shift', 'dsh-mci-sort-ghost')
+        ghost.classList.add('dsh-mci-sort-ghost')
+        ghost.removeAttribute('id')
+        ghost.removeAttribute('role')
+        ghost.removeAttribute('aria-checked')
+        ghost.removeAttribute('tabindex')
+        ghost.setAttribute('aria-hidden', 'true')
+        ghost.style.left = rect.left + 'px'
+        ghost.style.top = rect.top + 'px'
+        ghost.style.width = rect.width + 'px'
+        ghost.style.height = rect.height + 'px'
+        const card = row.closest('.dsh-claude-popover-card')
+        let bg = card ? getComputedStyle(card).backgroundColor : ''
+        if (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') bg = '#2b2b2b'
+        ghost.style.background = bg
+        ghost.style.color = getComputedStyle(row).color
+        document.body.appendChild(ghost)
+
         drag = {
           pointerId,
           row,
           parent,
           initialRun: run.slice(),
+          layout,
+          startX,
+          startY,
           lastX,
           lastY,
-          moved: false,
-          scrollEl: findScrollParent(row),
-          scrollTimer: null,
+          ghost,
+          desiredOrder: run.slice(),
+          scrollEl,
+          scrollTopStart: scrollEl ? scrollEl.scrollTop : 0,
+          scrollRaf: 0,
         }
         row.classList.add('dsh-mci-sort-dragging')
+        for (const el of run) if (el !== row) el.classList.add('dsh-mci-sort-shift')
         document.body.classList.add('dsh-mci-sort-active')
         // Do not setPointerCapture: capture boundary events make the skin popover
         // fire mouseleave and run its 150ms auto-close timer. Window listeners below
         // already receive every pointermove/pointerup for this pointer.
-        drag.scrollTimer = window.setInterval(() => {
-          if (!drag) return
-          const { scrollEl } = drag
-          if (!scrollEl || !scrollEl.isConnected) return
-          const rect = scrollEl.getBoundingClientRect()
-          const edge = 42
-          let delta = 0
-          if (drag.lastY < rect.top + edge) delta = -8
-          else if (drag.lastY > rect.bottom - edge) delta = 8
-          if (delta !== 0) {
-            scrollEl.scrollTop += delta
-            updateDragPosition()
-          }
-        }, 16)
+        drag.scrollRaf = requestAnimationFrame(autoScrollTick)
         updateDragPosition()
+        updateGhost()
       }
 
       function findRunContaining(parent, row) {
@@ -347,39 +403,37 @@ window.__ModuleLoader__.load({
           endDrag(false)
           return
         }
-        const run = findRunContaining(parent, row)
-        if (!run || run.length < 2) return
-
-        let target = null
-        const hit = document.elementFromPoint(drag.lastX, drag.lastY)
-        const hitRow = hit && typeof hit.closest === 'function' ? hit.closest(ROW_SELECTOR) : null
-        if (hitRow && run.includes(hitRow)) {
-          target = hitRow
-        } else {
-          // Clamp to nearest row centre inside this run when pointer is over gaps/headers.
-          let bestDist = Infinity
-          for (const el of run) {
-            const r = el.getBoundingClientRect()
-            const centre = r.top + r.height / 2
-            const d = Math.abs(drag.lastY - centre)
-            if (d < bestDist) {
-              bestDist = d
-              target = el
-            }
-          }
+        const run = drag.initialRun.filter(el => el.isConnected && el.parentElement === parent)
+        if (run.length < 2) return
+        const others = run.filter(el => el !== row)
+        const pointerY = drag.lastY
+        let targetIndex = 0
+        for (const el of others) {
+          const entry = drag.layout.find(item => item.el === el)
+          const height = entry ? entry.height : el.getBoundingClientRect().height
+          if (pointerY > viewportTopOf(el) + height / 2) targetIndex += 1
         }
-        if (!target) return
-        const rect = target.getBoundingClientRect()
-        const before = drag.lastY < rect.top + rect.height / 2
-        const next = run.filter(el => el !== row)
-        let idx = next.indexOf(target)
-        if (idx < 0) return
-        if (!before) idx += 1
-        next.splice(idx, 0, row)
-        if (next.some((el, i) => el !== run[i])) {
-          moveRunOrder(parent, next, run)
-          drag.moved = true
-        }
+        const desired = others.slice()
+        desired.splice(targetIndex, 0, row)
+        drag.desiredOrder = desired
+        // Preview the insertion gap: every sibling glides to the slot it would take
+        // if the dragged row were dropped at targetIndex. The invisible original row
+        // keeps its layout space until drop, so no DOM reorder happens mid-drag.
+        const scrolled = drag.scrollEl ? drag.scrollEl.scrollTop - drag.scrollTopStart : 0
+        const first = drag.layout[0]
+        const baseTop = first ? first.top - scrolled : 0
+        let offset = 0
+        const slotTops = drag.layout.map(entry => {
+          const top = baseTop + offset
+          offset += entry.height
+          return top
+        })
+        desired.forEach((el, index) => {
+          if (el === row) return
+          const dy = Math.round((slotTops[index] - viewportTopOf(el)) * 10) / 10
+          const transform = Math.abs(dy) > 0.5 ? `translate3d(0, ${dy}px, 0)` : ''
+          if (el.style.transform !== transform) el.style.transform = transform
+        })
       }
 
       function persistVisibleOrder(keys) {
@@ -393,25 +447,25 @@ window.__ModuleLoader__.load({
       function endDrag(commit) {
         if (!drag) return
         const current = drag
-        clearInterval(current.scrollTimer)
+        cancelAnimationFrame(current.scrollRaf)
         const { row, parent, initialRun } = current
-        if (commit && row.isConnected && row.parentElement === parent) {
-          const run = findRunContaining(parent, row) || []
-          const keysByEl = resolveRowsInRoot(parent.closest('.dsh-claude-model-popover, .dsh-claude-model-sub-body') || document)
-          persistVisibleOrder(run.map(el => keysByEl.get(el)).filter(Boolean))
-        } else if (row.isConnected && row.parentElement === parent) {
-          // Cancel: restore the original relative order of rows that were in the run.
-          const currentRun = findRunContaining(parent, row) || []
-          const initialSet = new Set(initialRun)
-          const restored = currentRun.slice()
-          const slots = []
-          currentRun.forEach((el, i) => { if (initialSet.has(el)) slots.push(i) })
-          slots.forEach((slot, i) => { restored[slot] = initialRun[i] })
-          if (restored.some((el, i) => el !== currentRun[i])) moveRunOrder(parent, restored, currentRun)
+        if (current.ghost && current.ghost.parentNode) current.ghost.remove()
+        for (const el of initialRun) {
+          if (el === row) continue
+          el.classList.remove('dsh-mci-sort-shift')
+          el.style.transform = ''
         }
         row.classList.remove('dsh-mci-sort-dragging')
         document.body.classList.remove('dsh-mci-sort-active')
         drag = null
+        if (commit && row.isConnected && row.parentElement === parent) {
+          const run = findRunContaining(parent, row) || []
+          const desired = current.desiredOrder.filter(el => run.includes(el))
+          for (const el of run) if (!desired.includes(el)) desired.push(el)
+          if (desired.some((el, i) => el !== run[i])) moveRunOrder(parent, desired, run)
+          const keysByEl = resolveRowsInRoot(parent.closest('.dsh-claude-model-popover, .dsh-claude-model-sub-body') || document)
+          persistVisibleOrder(desired.map(el => keysByEl.get(el)).filter(Boolean))
+        }
         suppressClickUntil = performance.now() + 180
         suppressContextUntil = performance.now() + 600
         scheduleApply()
@@ -428,6 +482,7 @@ window.__ModuleLoader__.load({
         if (innerInteractive && innerInteractive !== row) return
         const item = {
           pointerId: ev.pointerId,
+          pointerType: ev.pointerType || 'mouse',
           row,
           startX: ev.clientX,
           startY: ev.clientY,
@@ -443,8 +498,12 @@ window.__ModuleLoader__.load({
         if (pending && ev.pointerId === pending.pointerId && !drag) {
           pending.lastX = ev.clientX
           pending.lastY = ev.clientY
-          if (Math.hypot(ev.clientX - pending.startX, ev.clientY - pending.startY) > CANCEL_MOVE_PX) {
-            cancelPending()
+          if (Math.hypot(ev.clientX - pending.startX, ev.clientY - pending.startY) > START_MOVE_PX) {
+            // Mouse/pen: moving straight away starts the drag at once, so the row
+            // follows the pointer without waiting out the hold delay. Touch keeps
+            // the hold delay so a finger swipe still scrolls the list.
+            if (pending.pointerType === 'mouse' || pending.pointerType === 'pen') beginDrag()
+            else cancelPending()
           }
           return
         }
@@ -454,6 +513,7 @@ window.__ModuleLoader__.load({
         if (ev.cancelable) ev.preventDefault()
         ev.stopImmediatePropagation()
         updateDragPosition()
+        updateGhost()
       }
 
       function onPointerUp(ev) {
@@ -526,6 +586,11 @@ window.__ModuleLoader__.load({
         window.removeEventListener('click', onClickCapture, true)
         window.removeEventListener('contextmenu', onContextMenu, true)
         window.removeEventListener('keydown', onKeyDown, true)
+        document.querySelectorAll('.dsh-mci-sort-ghost').forEach(el => el.remove())
+        document.querySelectorAll('.dsh-mci-sort-shift').forEach(el => {
+          el.classList.remove('dsh-mci-sort-shift')
+          el.style.transform = ''
+        })
         document.querySelectorAll('.dsh-mci-sort-dragging').forEach(el => el.classList.remove('dsh-mci-sort-dragging'))
         document.body?.classList.remove('dsh-mci-sort-active')
       }

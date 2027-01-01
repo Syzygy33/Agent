@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Colorful model icons",
-    "description": "Shows full-color brand marks in the Claude-style model picker and lets you hold and drag a model row to reorder it. Hold for about 220ms, drag, and release to save; a short click still selects the model. Custom order is stored only in local localStorage and does not modify dsh-claude-style files."
+    "description": "Shows full-color brand marks in the Claude-style model picker and lets you hold and drag a model row to reorder it. Hold for about 220ms or simply press and drag: the row follows the pointer immediately, release to save, and a short click still selects the model. Custom order is stored only in local localStorage and does not modify dsh-claude-style files."
   }
 }
