@@ -22,6 +22,9 @@ window.__ModuleLoader__.load({
       'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-dragging{position:relative;z-index:20;cursor:grabbing;outline:1.5px solid var(--dsw-alias-brand-primary,#d97757)!important;outline-offset:-1.5px;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.18)!important;transition:none!important}',
       'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-shift{transition:transform 160ms cubic-bezier(.2,.8,.2,1)}',
       'body.dsh-mci-sort-active,body.dsh-mci-sort-active *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}',
+      // Brand mark borrowed from the model list and placed on the picker trigger button.
+      'body[data-dsh-claude-style] .dsh-claude-model-btn>.dsh-mci-seat-icon{display:block;flex:none;width:1.05em;height:1.05em;margin-right:6px;overflow:visible}',
+      'body[data-dsh-claude-style] .dsh-claude-model-btn>.dsh-mci-seat-icon svg{display:block;height:100%;width:auto;overflow:visible}',
     ].join('\n')
 
     function isOption(el) {
@@ -632,6 +635,115 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function hashString(str) {
+      let h = 5381
+      for (let i = 0; i < str.length; i++) h = ((h << 5) + h) ^ str.charCodeAt(i)
+      return (h >>> 0).toString(36) + ':' + str.length
+    }
+
+    // Copies the brand mark from the matching row of the skin's model list onto the
+    // picker trigger button (.dsh-claude-model-btn). Never touches skin files and
+    // stays clear of the label's own child nodes so the text swap animation is intact.
+    function installTriggerIconSync() {
+      let disposed = false
+      let queued = false
+
+      function rowLabel(row) {
+        const nameEl = row.querySelector('.dsh-claude-model-name')
+        return String(row.getAttribute('aria-label') || (nameEl ? nameEl.textContent : '') || '').trim()
+      }
+
+      function findSourceRow(label) {
+        const rows = Array.from(document.querySelectorAll(ROW_SELECTOR))
+        if (!rows.length) return null
+        for (const row of rows) {
+          if (row.getAttribute('aria-checked') === 'true' && label && rowLabel(row) === label) return row
+        }
+        for (const row of rows) {
+          if (label && rowLabel(row) === label) return row
+        }
+        if (!label) {
+          const checked = rows.filter(r => r.getAttribute('aria-checked') === 'true')
+          if (checked.length === 1) return checked[0]
+        }
+        return null
+      }
+
+      function sync() {
+        if (disposed) return
+        for (const btn of Array.from(document.querySelectorAll('.dsh-claude-model-btn'))) {
+          if (!(btn instanceof HTMLElement)) continue
+          const labelEl = btn.querySelector('.dsh-claude-model-btn-label')
+          const label = String(
+            (labelEl && labelEl.dataset && labelEl.dataset.text) || (labelEl ? labelEl.textContent : '') || '',
+          ).trim()
+          const row = findSourceRow(label)
+          if (!row) continue
+          const mark = row.querySelector('.dsh-claude-model-combine')
+          const sig = (mark ? hashString(mark.outerHTML) : 'no-mark') + '|' + label
+          const existing = btn.querySelector(':scope > .dsh-mci-seat-icon')
+          if (!mark) {
+            if (existing) existing.remove()
+            if (btn.dataset.mciIconSig !== sig) btn.dataset.mciIconSig = sig
+            continue
+          }
+          if (existing && btn.dataset.mciIconSig === sig) continue
+          const clone = mark.cloneNode(true)
+          clone.classList.add('dsh-mci-seat-icon')
+          clone.setAttribute('aria-hidden', 'true')
+          clone.removeAttribute('id')
+          if (existing) existing.replaceWith(clone)
+          else btn.insertBefore(clone, btn.firstChild)
+          btn.dataset.mciIconSig = sig
+        }
+      }
+
+      function schedule() {
+        if (disposed || queued) return
+        queued = true
+        queueMicrotask(() => {
+          queued = false
+          sync()
+        })
+      }
+
+      function isOwnIconNode(node) {
+        return node instanceof Element && node.classList.contains('dsh-mci-seat-icon')
+      }
+
+      const observer = typeof MutationObserver === 'function'
+        ? new MutationObserver(records => {
+            for (const r of records) {
+              if (r.type === 'childList' && r.target instanceof HTMLElement && r.target.classList.contains('dsh-claude-model-btn')) {
+                const added = Array.from(r.addedNodes)
+                const removed = Array.from(r.removedNodes)
+                const onlyIconOps = (added.length === 0 || added.every(isOwnIconNode))
+                  && (removed.length === 0 || removed.every(isOwnIconNode))
+                if (onlyIconOps && (added.length > 0 || removed.length > 0)) continue
+              }
+              schedule()
+              break
+            }
+          })
+        : null
+      if (observer && document.body) {
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ['data-text', 'aria-checked'],
+        })
+      }
+      schedule()
+
+      return () => {
+        disposed = true
+        if (observer) observer.disconnect()
+        document.querySelectorAll('.dsh-claude-model-btn > .dsh-mci-seat-icon').forEach(el => el.remove())
+      }
+    }
+
     return {
       apply(ctx) {
         ctx.effect(() => {
@@ -645,6 +757,7 @@ window.__ModuleLoader__.load({
         }, 'dsh-model-color-icons: colour marks and sort stylesheet')
 
         ctx.effect(() => installModelSort(ctx), 'dsh-model-color-icons: model picker hold-to-sort')
+        ctx.effect(() => installTriggerIconSync(), 'dsh-model-color-icons: model button brand icon from list')
       },
     }
   },
