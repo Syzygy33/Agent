@@ -1,6 +1,6 @@
 {
   "name": "dsh-model-color-icons",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Full-color brand marks and press-and-hold drag sorting for the dsh-claude-style model picker, without modifying skin files.",
   "type": "module",
   "license": "MIT",

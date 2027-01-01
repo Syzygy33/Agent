@@ -16,12 +16,11 @@ window.__ModuleLoader__.load({
       // Colour layers (stock 0.25.0 hides these on dark canvases).
       'body[data-dsh-claude-style] .dsh-claude-model-combine .dsh-combine-mark-color:not(.dsh-combine-mark-mono){display:block!important}',
       'body[data-dsh-claude-style] .dsh-claude-model-combine .dsh-combine-mark-mono:not(.dsh-combine-mark-color){display:none!important}',
-      // Hold-to-sort affordances. The original row becomes an invisible placeholder
-      // that keeps its layout space; a fixed-position clone (ghost) follows the
-      // pointer, and siblings glide to their preview slots with a short transition.
-      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-dragging{opacity:0!important;pointer-events:none!important;outline:none!important;box-shadow:none!important;background:transparent!important}',
+      // Hold-to-sort affordances. The original row itself stays at its layout slot
+      // and is translated to follow the pointer, so it keeps its exact DOM context,
+      // fonts, icon metrics and spacing. Siblings glide to their preview slots.
+      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-dragging{position:relative;z-index:20;cursor:grabbing;outline:1.5px solid var(--dsw-alias-brand-primary,#d97757)!important;outline-offset:-1.5px;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.18)!important;transition:none!important;will-change:transform}',
       'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-shift{transition:transform 160ms cubic-bezier(.2,.8,.2,1);will-change:transform}',
-      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-ghost{position:fixed!important;margin:0!important;pointer-events:none!important;z-index:2147483000!important;opacity:1!important;cursor:grabbing!important;outline:1.5px solid var(--dsw-alias-brand-primary,#d97757)!important;outline-offset:-1.5px;border-radius:6px!important;box-shadow:0 8px 24px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.18)!important;transition:none!important;will-change:transform;box-sizing:border-box}',
       'body.dsh-mci-sort-active,body.dsh-mci-sort-active *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}',
     ].join('\n')
 
@@ -303,9 +302,9 @@ window.__ModuleLoader__.load({
         return entry.top - scrolled
       }
 
-      function updateGhost() {
-        if (!drag || !drag.ghost) return
-        drag.ghost.style.transform = `translate3d(0, ${drag.lastY - drag.startY}px, 0)`
+      function updateDragTransform() {
+        if (!drag) return
+        drag.row.style.transform = `translate3d(0, ${drag.lastY - drag.startY}px, 0)`
       }
 
       function autoScrollTick() {
@@ -346,24 +345,12 @@ window.__ModuleLoader__.load({
           const r = el.getBoundingClientRect()
           return { el, top: r.top, height: r.height }
         })
-        const ghost = row.cloneNode(true)
-        ghost.classList.remove('dsh-mci-sort-dragging', 'dsh-mci-sort-shift', 'dsh-mci-sort-ghost')
-        ghost.classList.add('dsh-mci-sort-ghost')
-        ghost.removeAttribute('id')
-        ghost.removeAttribute('role')
-        ghost.removeAttribute('aria-checked')
-        ghost.removeAttribute('tabindex')
-        ghost.setAttribute('aria-hidden', 'true')
-        ghost.style.left = rect.left + 'px'
-        ghost.style.top = rect.top + 'px'
-        ghost.style.width = rect.width + 'px'
-        ghost.style.height = rect.height + 'px'
+        const prevBg = row.style.getPropertyValue('background-color')
+        const prevBgPriority = row.style.getPropertyPriority('background-color')
         const card = row.closest('.dsh-claude-popover-card')
         let bg = card ? getComputedStyle(card).backgroundColor : ''
         if (!bg || bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent') bg = '#2b2b2b'
-        ghost.style.background = bg
-        ghost.style.color = getComputedStyle(row).color
-        document.body.appendChild(ghost)
+        row.style.setProperty('background-color', bg, 'important')
 
         drag = {
           pointerId,
@@ -375,7 +362,8 @@ window.__ModuleLoader__.load({
           startY,
           lastX,
           lastY,
-          ghost,
+          prevBg,
+          prevBgPriority,
           desiredOrder: run.slice(),
           scrollEl,
           scrollTopStart: scrollEl ? scrollEl.scrollTop : 0,
@@ -389,7 +377,7 @@ window.__ModuleLoader__.load({
         // already receive every pointermove/pointerup for this pointer.
         drag.scrollRaf = requestAnimationFrame(autoScrollTick)
         updateDragPosition()
-        updateGhost()
+        updateDragTransform()
       }
 
       function findRunContaining(parent, row) {
@@ -417,8 +405,8 @@ window.__ModuleLoader__.load({
         desired.splice(targetIndex, 0, row)
         drag.desiredOrder = desired
         // Preview the insertion gap: every sibling glides to the slot it would take
-        // if the dragged row were dropped at targetIndex. The invisible original row
-        // keeps its layout space until drop, so no DOM reorder happens mid-drag.
+        // if the dragged row were dropped at targetIndex. The dragged row keeps its
+        // own layout slot until drop, so no DOM reorder happens mid-drag.
         const scrolled = drag.scrollEl ? drag.scrollEl.scrollTop - drag.scrollTopStart : 0
         const first = drag.layout[0]
         const baseTop = first ? first.top - scrolled : 0
@@ -449,7 +437,9 @@ window.__ModuleLoader__.load({
         const current = drag
         cancelAnimationFrame(current.scrollRaf)
         const { row, parent, initialRun } = current
-        if (current.ghost && current.ghost.parentNode) current.ghost.remove()
+        row.style.transform = ''
+        if (current.prevBg) row.style.setProperty('background-color', current.prevBg, current.prevBgPriority)
+        else row.style.removeProperty('background-color')
         for (const el of initialRun) {
           if (el === row) continue
           el.classList.remove('dsh-mci-sort-shift')
@@ -513,7 +503,7 @@ window.__ModuleLoader__.load({
         if (ev.cancelable) ev.preventDefault()
         ev.stopImmediatePropagation()
         updateDragPosition()
-        updateGhost()
+        updateDragTransform()
       }
 
       function onPointerUp(ev) {
@@ -591,7 +581,11 @@ window.__ModuleLoader__.load({
           el.classList.remove('dsh-mci-sort-shift')
           el.style.transform = ''
         })
-        document.querySelectorAll('.dsh-mci-sort-dragging').forEach(el => el.classList.remove('dsh-mci-sort-dragging'))
+        document.querySelectorAll('.dsh-mci-sort-dragging').forEach(el => {
+          el.classList.remove('dsh-mci-sort-dragging')
+          el.style.transform = ''
+          el.style.removeProperty('background-color')
+        })
         document.body?.classList.remove('dsh-mci-sort-active')
       }
     }
