@@ -316,7 +316,9 @@ window.__ModuleLoader__.load({
         }
         row.classList.add('dsh-mci-sort-dragging')
         document.body.classList.add('dsh-mci-sort-active')
-        try { row.setPointerCapture(pointerId) } catch {}
+        // Do not setPointerCapture: capture boundary events make the skin popover
+        // fire mouseleave and run its 150ms auto-close timer. Window listeners below
+        // already receive every pointermove/pointerup for this pointer.
         drag.scrollTimer = window.setInterval(() => {
           if (!drag) return
           const { scrollEl } = drag
@@ -409,9 +411,6 @@ window.__ModuleLoader__.load({
         }
         row.classList.remove('dsh-mci-sort-dragging')
         document.body.classList.remove('dsh-mci-sort-active')
-        try {
-          if (row.hasPointerCapture && row.hasPointerCapture(current.pointerId)) row.releasePointerCapture(current.pointerId)
-        } catch {}
         drag = null
         suppressClickUntil = performance.now() + 180
         suppressContextUntil = performance.now() + 600
