@@ -23,7 +23,7 @@ window.__ModuleLoader__.load({
       'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-shift{transition:transform 160ms cubic-bezier(.2,.8,.2,1)}',
       'body.dsh-mci-sort-active,body.dsh-mci-sort-active *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}',
       // Brand mark borrowed from the model list and placed on the picker trigger button.
-      'body[data-dsh-claude-style] .dsh-claude-model-btn>.dsh-mci-seat-icon{display:block;flex:none;width:1.05em;height:1.05em;margin-right:6px;overflow:visible}',
+      'body[data-dsh-claude-style] .dsh-claude-model-btn>.dsh-mci-seat-icon{display:block;flex:none;width:1.05em;height:1cap;margin-right:4px;overflow:visible}',
       'body[data-dsh-claude-style] .dsh-claude-model-btn>.dsh-mci-seat-icon svg{display:block;height:100%;width:auto;overflow:visible}',
     ].join('\n')
 
