@@ -1,6 +1,6 @@
 # dsh-model-color-icons
 
-给 DeepSeek Harness（DSH）的模型选择器显示彩色品牌图标、并支持按住模型拖动排序的独立插件。
+给 DeepSeek Harness（DSH）的模型选择器显示彩色品牌图标、支持按住模型拖动排序，并在选择器按钮上显示当前模型的品牌图标的独立插件。
 
 ## 功能
 
@@ -13,14 +13,21 @@
 
 ### 2. 按住模型拖动排序
 
-- 在模型行上按住约 **220ms** 进入拖拽状态（该行高亮、光标变为抓取态），上下拖动到目标位置松手即保存顺序。
-- **轻点（短按）仍是选择模型**；按住后未拖动就松开不会误选模型。
-- 拖动过程中移动幅度超过 10px（在按住计时结束前）会自动取消本次长按，方便正常滑动列表。
-- 拖动时按 `Esc` 取消本次排序，恢复拖动前顺序，不会关闭选择器。
+- 在模型行上按住左键约 **220ms** 进入拖拽状态；鼠标或触控笔按住后**移动超过 5px 也会立即进入拖动**，不必等满长按时间。触摸保持长按 220ms，方便手指直接滑动列表。
+- 拖动时被按住的**原行本身**直接跟随指针移动（不创建脱离弹层的克隆副本），图标与模型名之间的间距、字体度量保持不变；其他行以 160ms 过渡平滑让出插入空位。位置按整数像素、每帧一次写入，拖动期间关闭滚动锚定，避免文字抖动或列表回跳。
+- 拖到列表上下边缘附近会自动滚动，越靠近边缘滚动越快。
+- 松手即落位并保存顺序。**轻点（短按）仍是选择模型**；按住后未拖动就松开不会误选模型，拖拽结束后的点击也会被忽略。
+- 拖动过程中按 `Esc` 取消本次排序，恢复拖动前顺序，不会关闭选择器。
 - 排序在**同一组同级模型行之间**生效：不会把模型拖过分组标题、分隔线或「更多模型」入口。一级列表与「更多模型」列表中可见的同级模型分块都支持同级换位。
 - 自定义顺序保存在当前浏览器/桌面端的 `localStorage` 键 `dsh-model-color-icons:model-order:v1`（只包含排序用到的模型标识数组，不含会话或账号信息），皮肤重绘列表后会自动按此顺序排回；新出现的模型按皮肤默认顺序排在未指定位置。想恢复默认排序，清除该 `localStorage` 键后重新打开选择器即可。
 
-插件只注入样式规则与列表重排脚本，不修改 `dsh-claude-style` 的任何文件。
+### 3. 选择器按钮显示模型品牌图标
+
+- 底部输入区的模型选择器按钮（`.dsh-claude-model-btn`）原本只有文字，没有图标。本插件从模型列表中取当前模型那一行的品牌图标（`.dsh-claude-model-combine`），插到按钮文字前面，与列表中的图标是同一个节点样式，彩色规则同样生效。
+- 图标尺寸与列表内一致：`width: 1.05em; height: 1cap; margin-right: 4px`，高度约等于旁边文字的大写字高，不会显得比文字大。
+- 切换模型、列表重建、皮肤重绘时自动同步；列表里还没有渲染出对应模型行时不显示图标，打开过一次选择器后会自动补上。
+
+插件只注入样式规则与前端交互脚本，不修改 `dsh-claude-style` 的任何文件。
 
 ## 为什么做成独立插件
 
@@ -41,7 +48,8 @@ dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agen
 ## 生效范围与限制
 
 - 需要配合 Claude 风格皮肤的模型选择器使用（`dsh-claude-style` 设置中 `modelPicker` 默认为开启）。若关闭 `modelPicker` 或换用其他主题，本插件不会改变原生下拉。
-- 依赖 `dsh-claude-style 0.25.0` 的类名与模型目录服务：彩色图标依赖 `.dsh-claude-model-combine`、`.dsh-combine-mark-color`、`.dsh-combine-mark-mono`；排序依赖 `.dsh-claude-model-option`、`.dsh-claude-model-popover` 等结构以及 `modelDirectories` 目录快照。如果主题插件未来改动这些结构，对应功能可能需要更新。
+- 依赖 `dsh-claude-style 0.25.0` 的类名与模型目录服务：彩色图标依赖 `.dsh-claude-model-combine`、`.dsh-combine-mark-color`、`.dsh-combine-mark-mono`；排序依赖 `.dsh-claude-model-option`、`.dsh-claude-model-popover` 等结构以及 `modelDirectories` 目录快照；按钮图标依赖 `.dsh-claude-model-btn`、`.dsh-claude-model-btn-label`、`.dsh-claude-model-option`、`.dsh-claude-model-combine`。如果主题插件未来改动这些结构，对应功能可能需要更新。
+- 刷新页面后如果模型列表尚未渲染进 DOM，选择器按钮上的图标要等第一次打开选择器、列表行出现后才会显示。
 - 「更多模型」是虚拟滚动列表：拖拽在可见同级行/分块内调整显示顺序；键盘方向键导航仍可能按皮肤内部索引顺序移动。
 - 已在 `dsh 0.4.0-rc.2` 的桌面端、浅色主题（规则效果与皮肤原有浅色显示一致）和深色主题（实测截图）下验证；其他 DSH 版本未实测。
 - 不声明 `engines.dsh` 宿主要求，可加载到任意 DSH 版本；仅已在 `dsh 0.4.0-rc.2` 实测。
@@ -49,7 +57,7 @@ dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agen
 
 ## 关闭与卸载
 
-- 在插件页关闭「模型彩色图标」开关：注入的 `<style>`、事件监听和观察器被移除，不再强制排序；已经移动过的当前 DOM 顺序会在皮肤下一次重绘时回到皮肤默认顺序（如需彻底清空已保存顺序，请同时清除上述 `localStorage` 键）。
+- 在插件页关闭「模型彩色图标」开关：注入的 `<style>`、事件监听和观察器被移除，选择器按钮上由本插件插入的图标被移除；已经移动过的当前 DOM 顺序会在皮肤下一次重绘时回到皮肤默认顺序（如需彻底清空已保存顺序，请同时清除上述 `localStorage` 键）。
 - 在插件页删除该插件：同时移除安装记录。
 
 ## 目录结构
@@ -59,11 +67,11 @@ dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agen
 | `package.json` | 插件清单：包名、版本、bundle 补丁、浏览器端声明、导出与文件列表 |
 | `cordis.patch.yml` | 插入插件行 `dsh-model-color-icons` |
 | `index.js` | Host 半体，无逻辑 |
-| `client.js` | 浏览器半体：通过 `ctx.effect` 注入彩色样式，并挂载/清理长按拖拽排序 |
+| `client.js` | 浏览器半体：通过 `ctx.effect` 注入彩色样式，挂载/清理按住拖动排序，并把列表中的品牌图标同步到选择器按钮 |
 | `locale/zh.json`、`locale/en.json` | 插件页显示的标题与描述 |
 | `icon.svg` | 插件图标 |
 | `releases/dsh-model-color-icons-1.3.1.tgz` | `npm pack` 生成的安装包，与仓库线上安装地址对应 |
 
 ## 许可与致谢
 
-MIT。模型选择器及品牌图层素材来自 [dsh-claude-style](https://github.com/Nwflower/dsh-claude-style)（Nwflower）；本插件只注入显示规则，不分发其代码或素材。
+MIT。模型选择器及品牌图层素材来自 [dsh-claude-style](https://github.com/Nwflower/dsh-claude-style)（Nwflower）；本插件不修改或分发其代码与素材，只在运行时注入显示规则，并读取、克隆页面已渲染的品牌图标节点用于按钮显示。
