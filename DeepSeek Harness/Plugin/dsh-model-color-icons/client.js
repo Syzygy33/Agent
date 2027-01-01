@@ -19,8 +19,8 @@ window.__ModuleLoader__.load({
       // Hold-to-sort affordances. The original row itself stays at its layout slot
       // and is translated to follow the pointer, so it keeps its exact DOM context,
       // fonts, icon metrics and spacing. Siblings glide to their preview slots.
-      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-dragging{position:relative;z-index:20;cursor:grabbing;outline:1.5px solid var(--dsw-alias-brand-primary,#d97757)!important;outline-offset:-1.5px;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.18)!important;transition:none!important;will-change:transform}',
-      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-shift{transition:transform 160ms cubic-bezier(.2,.8,.2,1);will-change:transform}',
+      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-dragging{position:relative;z-index:20;cursor:grabbing;outline:1.5px solid var(--dsw-alias-brand-primary,#d97757)!important;outline-offset:-1.5px;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.28),0 2px 6px rgba(0,0,0,.18)!important;transition:none!important}',
+      'body[data-dsh-claude-style] .dsh-claude-model-option.dsh-mci-sort-shift{transition:transform 160ms cubic-bezier(.2,.8,.2,1)}',
       'body.dsh-mci-sort-active,body.dsh-mci-sort-active *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}',
     ].join('\n')
 
@@ -302,9 +302,37 @@ window.__ModuleLoader__.load({
         return entry.top - scrolled
       }
 
+      function clampRowDelta(dy) {
+        if (!drag.scrollEl) return dy
+        const rect = drag.scrollEl.getBoundingClientRect()
+        const entry = drag.layout.find(item => item.el === drag.row)
+        if (!entry) return dy
+        const scrolled = drag.scrollEl.scrollTop - drag.scrollTopStart
+        const rowTop = entry.top - scrolled
+        const minDy = rect.top + 2 - rowTop
+        const maxDy = rect.bottom - 2 - entry.height - rowTop
+        return Math.min(Math.max(dy, minDy), Math.max(dy, Math.max(minDy, maxDy)))
+      }
+
       function updateDragTransform() {
         if (!drag) return
-        drag.row.style.transform = `translate3d(0, ${drag.lastY - drag.startY}px, 0)`
+        // Integer CSS pixel offsets keep glyph baselines off fractional pixels,
+        // avoiding subpixel anti-aliasing shimmer while the pointer moves slowly.
+        const dy = Math.round(clampRowDelta(drag.lastY - drag.startY))
+        const transform = dy !== 0 ? `translate3d(0, ${dy}px, 0)` : ''
+        if (drag.row.style.transform !== transform) drag.row.style.transform = transform
+      }
+
+      function renderDragFrame() {
+        if (!drag) return
+        drag.renderRaf = 0
+        updateDragPosition()
+        updateDragTransform()
+      }
+
+      function scheduleRenderDrag() {
+        if (!drag || drag.renderRaf) return
+        drag.renderRaf = requestAnimationFrame(renderDragFrame)
       }
 
       function autoScrollTick() {
@@ -322,7 +350,7 @@ window.__ModuleLoader__.load({
           if (speed !== 0) {
             const before = scrollEl.scrollTop
             scrollEl.scrollTop = before + speed
-            if (scrollEl.scrollTop !== before) updateDragPosition()
+            if (scrollEl.scrollTop !== before) scheduleRenderDrag()
           }
         }
         drag.scrollRaf = requestAnimationFrame(autoScrollTick)
@@ -368,6 +396,12 @@ window.__ModuleLoader__.load({
           scrollEl,
           scrollTopStart: scrollEl ? scrollEl.scrollTop : 0,
           scrollRaf: 0,
+          renderRaf: 0,
+          prevOverflowAnchor: '',
+        }
+        if (scrollEl) {
+          drag.prevOverflowAnchor = scrollEl.style.getPropertyValue('overflow-anchor')
+          scrollEl.style.setProperty('overflow-anchor', 'none')
         }
         row.classList.add('dsh-mci-sort-dragging')
         for (const el of run) if (el !== row) el.classList.add('dsh-mci-sort-shift')
@@ -436,6 +470,11 @@ window.__ModuleLoader__.load({
         if (!drag) return
         const current = drag
         cancelAnimationFrame(current.scrollRaf)
+        cancelAnimationFrame(current.renderRaf)
+        if (current.scrollEl && current.scrollEl.isConnected) {
+          if (current.prevOverflowAnchor) current.scrollEl.style.setProperty('overflow-anchor', current.prevOverflowAnchor)
+          else current.scrollEl.style.removeProperty('overflow-anchor')
+        }
         const { row, parent, initialRun } = current
         row.style.transform = ''
         if (current.prevBg) row.style.setProperty('background-color', current.prevBg, current.prevBgPriority)
@@ -502,8 +541,7 @@ window.__ModuleLoader__.load({
         drag.lastY = ev.clientY
         if (ev.cancelable) ev.preventDefault()
         ev.stopImmediatePropagation()
-        updateDragPosition()
-        updateDragTransform()
+        scheduleRenderDrag()
       }
 
       function onPointerUp(ev) {
@@ -556,6 +594,8 @@ window.__ModuleLoader__.load({
       window.addEventListener('pointercancel', onPointerUp, { capture: true, passive: false })
       window.addEventListener('pointerover', onWindowHoverEvent, true)
       window.addEventListener('pointerout', onWindowHoverEvent, true)
+      window.addEventListener('mouseover', onWindowHoverEvent, true)
+      window.addEventListener('mouseout', onWindowHoverEvent, true)
       window.addEventListener('click', onClickCapture, true)
       window.addEventListener('contextmenu', onContextMenu, true)
       window.addEventListener('keydown', onKeyDown, true)
@@ -573,6 +613,8 @@ window.__ModuleLoader__.load({
         window.removeEventListener('pointercancel', onPointerUp, { capture: true })
         window.removeEventListener('pointerover', onWindowHoverEvent, true)
         window.removeEventListener('pointerout', onWindowHoverEvent, true)
+        window.removeEventListener('mouseover', onWindowHoverEvent, true)
+        window.removeEventListener('mouseout', onWindowHoverEvent, true)
         window.removeEventListener('click', onClickCapture, true)
         window.removeEventListener('contextmenu', onContextMenu, true)
         window.removeEventListener('keydown', onKeyDown, true)
