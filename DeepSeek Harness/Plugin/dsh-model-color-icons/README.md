@@ -31,7 +31,8 @@
 ### 4. 上下文占用指示器悬停反馈
 
 - 保留模型选择器右侧上下文占用圆环旁的百分比文字，不做隐藏。
-- 鼠标悬停在该圆环/占用按钮（`[data-dsh-claude-meter-ring] > button`）上时，显示圆角悬停底色和柔和阴影；点击展开详情面板期间（`aria-expanded="true"`）也保持这一高亮效果。
+- 鼠标悬停在该圆环/占用按钮（`[data-dsh-claude-meter-ring] > button`）上时，圆环图标外圈显示**正圆形**的悬停底色光环和柔和圆形阴影；点击展开详情面板期间（`aria-expanded="true"`）也保持这一高亮效果。
+- 光环通过 `padding: 4px` 配合 `margin: -4px` 绘制在圆环 SVG 外围，不改变按钮或图标在底栏中的位置。
 
 插件只注入样式规则与前端交互脚本，不修改 `dsh-claude-style` 的任何文件。
 
@@ -44,10 +45,10 @@
 线上安装（推荐）：
 
 ```bash
-dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agent/main/DeepSeek%20Harness/Plugin/dsh-model-color-icons/releases/dsh-model-color-icons-1.3.3.tgz
+dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agent/main/DeepSeek%20Harness/Plugin/dsh-model-color-icons/releases/dsh-model-color-icons-1.3.4.tgz
 ```
 
-或在 DSH 桌面端：打开 **插件** 页面，点 **添加插件**，填入上面的 tgz 地址；也可以选择本地 `releases/dsh-model-color-icons-1.3.3.tgz` 安装包。安装后在插件列表中确认出现「模型彩色图标」并处于开启状态。
+或在 DSH 桌面端：打开 **插件** 页面，点 **添加插件**，填入上面的 tgz 地址；也可以选择本地 `releases/dsh-model-color-icons-1.3.4.tgz` 安装包。安装后在插件列表中确认出现「模型彩色图标」并处于开启状态。
 
 插件没有第三方依赖，不需要构建或 `pnpm install`；前端代码随 DSH 加载立即生效。
 
@@ -76,7 +77,7 @@ dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agen
 | `client.js` | 浏览器半体：通过 `ctx.effect` 注入彩色样式，挂载/清理按住拖动排序，并把列表中的品牌图标同步到选择器按钮 |
 | `locale/zh.json`、`locale/en.json` | 插件页显示的标题与描述 |
 | `icon.svg` | 插件图标 |
-| `releases/dsh-model-color-icons-1.3.3.tgz` | `npm pack` 生成的安装包，与仓库线上安装地址对应 |
+| `releases/dsh-model-color-icons-1.3.4.tgz` | `npm pack` 生成的安装包，与仓库线上安装地址对应 |
 
 ## 许可与致谢
 
