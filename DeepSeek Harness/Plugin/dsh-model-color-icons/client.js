@@ -18,12 +18,12 @@ window.__ModuleLoader__.load({
       'body[data-dsh-claude-style] .dsh-claude-model-combine .dsh-combine-mark-mono:not(.dsh-combine-mark-color){display:none!important}',
       // A little breathing room between the inline brand mark and the model name.
       'body[data-dsh-claude-style] .dsh-claude-model-name .dsh-claude-model-combine{margin-right:4px!important}',
-      // Context usage ring: exact 22x22px circle halo behind the ring icon.
-      // Drawn on a button ::before pseudo-element so neither svg viewport quirks nor
-      // percentage text width can distort the circle, and layout never moves.
-      'body[data-dsh-claude-style] [data-dsh-claude-meter-ring]>button{position:relative;z-index:0}',
-      'body[data-dsh-claude-style] [data-dsh-claude-meter-ring]>button::before{content:"";position:absolute;left:0;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%;pointer-events:none;z-index:-1;background:transparent;box-shadow:none;transition:background-color 120ms ease,box-shadow 120ms ease}',
-      'body[data-dsh-claude-style] [data-dsh-claude-meter-ring]>button:hover::before,body[data-dsh-claude-style] [data-dsh-claude-meter-ring]>button[aria-expanded="true"]::before{background:var(--dsh-claude-hover-bg,rgba(128,128,128,.18))!important;box-shadow:0 1px 4px rgba(0,0,0,.18),0 0 0 1px var(--dsw-alias-border-l2,rgba(128,128,128,.3))!important}',
+      // Context usage ring: force the button box itself to an exact 26x26 square
+      // with border-radius:50% so its own background + box-shadow form a true circle.
+      'body[data-dsh-claude-style] [data-dsh-claude-meter-ring][data-dsh-claude-meter-ring]>button,body[data-dsh-claude-style] [data-dsh-claude-meter-ring][data-dsh-claude-meter-ring]>button:hover,body[data-dsh-claude-style] [data-dsh-claude-meter-ring][data-dsh-claude-meter-ring]>button[aria-expanded="true"]{width:26px!important;min-width:26px!important;max-width:26px!important;height:26px!important;min-height:26px!important;max-height:26px!important;padding:0!important;margin:0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;border-radius:50%!important;overflow:visible!important;transition:background-color 120ms ease,box-shadow 120ms ease}',
+      'body[data-dsh-claude-style] [data-dsh-claude-meter-ring][data-dsh-claude-meter-ring]>button{background:transparent!important;box-shadow:none!important}',
+      'body[data-dsh-claude-style] [data-dsh-claude-meter-ring][data-dsh-claude-meter-ring]>button:hover,body[data-dsh-claude-style] [data-dsh-claude-meter-ring][data-dsh-claude-meter-ring]>button[aria-expanded="true"]{background:var(--dsh-claude-hover-bg,rgba(0,0,0,.08))!important;box-shadow:0 1px 4px rgba(0,0,0,.18),0 0 0 1px var(--dsw-alias-border-l2,rgba(0,0,0,.12))!important}',
+      'body[data-dsh-claude-style] [data-dsh-claude-meter-ring][data-dsh-claude-meter-ring]>button>svg{flex:none;margin:0}',
       // Hold-to-sort affordances. The original row itself stays at its layout slot
       // and is translated to follow the pointer, so it keeps its exact DOM context,
       // fonts, icon metrics and spacing. Siblings glide to their preview slots.
