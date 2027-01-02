@@ -18,6 +18,9 @@ window.__ModuleLoader__.load({
       'body[data-dsh-claude-style] .dsh-claude-model-combine .dsh-combine-mark-mono:not(.dsh-combine-mark-color){display:none!important}',
       // A little breathing room between the inline brand mark and the model name.
       'body[data-dsh-claude-style] .dsh-claude-model-name .dsh-claude-model-combine{margin-right:4px!important}',
+      // Context usage ring button: hover background and soft shadow (percentage kept).
+      'body[data-dsh-claude-style] [data-dsh-claude-meter-ring]>button{padding:1px 6px!important;border-radius:6px;transition:background-color 120ms ease,box-shadow 120ms ease}',
+      'body[data-dsh-claude-style] [data-dsh-claude-meter-ring]>button:hover,body[data-dsh-claude-style] [data-dsh-claude-meter-ring]>button[aria-expanded="true"]{background:var(--dsh-claude-hover-bg,rgba(128,128,128,.14))!important;box-shadow:0 1px 4px rgba(0,0,0,.16),0 0 0 1px var(--dsw-alias-border-l2,rgba(128,128,128,.28))!important}',
       // Hold-to-sort affordances. The original row itself stays at its layout slot
       // and is translated to follow the pointer, so it keeps its exact DOM context,
       // fonts, icon metrics and spacing. Siblings glide to their preview slots.
