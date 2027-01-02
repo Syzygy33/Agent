@@ -16,6 +16,8 @@ window.__ModuleLoader__.load({
       // Colour layers (stock 0.25.0 hides these on dark canvases).
       'body[data-dsh-claude-style] .dsh-claude-model-combine .dsh-combine-mark-color:not(.dsh-combine-mark-mono){display:block!important}',
       'body[data-dsh-claude-style] .dsh-claude-model-combine .dsh-combine-mark-mono:not(.dsh-combine-mark-color){display:none!important}',
+      // A little breathing room between the inline brand mark and the model name.
+      'body[data-dsh-claude-style] .dsh-claude-model-name .dsh-claude-model-combine{margin-right:4px!important}',
       // Hold-to-sort affordances. The original row itself stays at its layout slot
       // and is translated to follow the pointer, so it keeps its exact DOM context,
       // fonts, icon metrics and spacing. Siblings glide to their preview slots.

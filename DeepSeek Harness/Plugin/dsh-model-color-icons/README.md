@@ -10,6 +10,7 @@
 
 - 带独立彩色图层的品牌标记在浅色和深色主题下都显示官方品牌色：DeepSeek 蓝色鲸鱼、Kimi 蓝色点缀、MiniMax 粉橙渐变、Qwen 紫渐变、腾讯混元蓝青渐变等。
 - 只有单色/合并图层的标志（OpenAI、GLM 等）保持其原始绘制方式。
+- 模型名前的品牌图标右侧额外留出 `4px` 间距，图标与模型名之间不会贴得太紧。
 
 ### 2. 按住模型拖动排序
 
@@ -38,10 +39,10 @@
 线上安装（推荐）：
 
 ```bash
-dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agent/main/DeepSeek%20Harness/Plugin/dsh-model-color-icons/releases/dsh-model-color-icons-1.3.1.tgz
+dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agent/main/DeepSeek%20Harness/Plugin/dsh-model-color-icons/releases/dsh-model-color-icons-1.3.2.tgz
 ```
 
-或在 DSH 桌面端：打开 **插件** 页面，点 **添加插件**，填入上面的 tgz 地址；也可以选择本地 `releases/dsh-model-color-icons-1.3.1.tgz` 安装包。安装后在插件列表中确认出现「模型彩色图标」并处于开启状态。
+或在 DSH 桌面端：打开 **插件** 页面，点 **添加插件**，填入上面的 tgz 地址；也可以选择本地 `releases/dsh-model-color-icons-1.3.2.tgz` 安装包。安装后在插件列表中确认出现「模型彩色图标」并处于开启状态。
 
 插件没有第三方依赖，不需要构建或 `pnpm install`；前端代码随 DSH 加载立即生效。
 
@@ -70,7 +71,7 @@ dsh plugin --profile desktop add https://raw.githubusercontent.com/Syzygy33/Agen
 | `client.js` | 浏览器半体：通过 `ctx.effect` 注入彩色样式，挂载/清理按住拖动排序，并把列表中的品牌图标同步到选择器按钮 |
 | `locale/zh.json`、`locale/en.json` | 插件页显示的标题与描述 |
 | `icon.svg` | 插件图标 |
-| `releases/dsh-model-color-icons-1.3.1.tgz` | `npm pack` 生成的安装包，与仓库线上安装地址对应 |
+| `releases/dsh-model-color-icons-1.3.2.tgz` | `npm pack` 生成的安装包，与仓库线上安装地址对应 |
 
 ## 许可与致谢
 
